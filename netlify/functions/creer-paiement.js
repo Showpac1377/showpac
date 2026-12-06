@@ -1,8 +1,10 @@
 // POST /.netlify/functions/creer-paiement
 // Reçoit les choix du client, RECALCULE le prix, vérifie la date, crée la page de paiement Square.
-const { calculer, FORFAITS, ACOMPTE_CENTS } = require('../lib/prix');
+const { calculer, FORFAITS, EXTRAS, ACOMPTE_CENTS } = require('../lib/prix');
 const { datesBloquees, creerLienPaiement, ficheClient, configure } = require('../lib/square');
 const { calculerDistance, configureDistance } = require('../lib/geo');
+const { getStore, connectLambda } = require('@netlify/blobs');
+const crypto = require('crypto');
 
 const json = (code, obj) => ({ statusCode: code, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) });
 // Noms anglais pour la page de paiement Square quand le client réserve depuis /en/
@@ -19,6 +21,7 @@ const EN = {
 const texte = (v, n) => String(v == null ? '' : v).replace(/[\r\n]+/g, ' ').trim().slice(0, n);
 
 exports.handler = async (event) => {
+  try { connectLambda(event); } catch (e) { /* Blobs indisponible : l'avis à Pierre sera simplement moins détaillé */ }
   if (event.httpMethod !== 'POST') return json(405, { erreur: 'methode' });
   if (!configure()) return json(503, { erreur: 'paiement_non_configure' });
 
@@ -45,7 +48,7 @@ exports.handler = async (event) => {
   }
 
   let calc;
-  try { calc = calculer({ forfait: d.forfait, extras: d.extras, assurance: !!d.assurance, jours: d.jours, livraison: d.livraison, deplacement: dep ? { kmSup: dep.kmSup, cents: dep.fraisCents } : null }); }
+  try { calc = calculer({ forfait: d.forfait, extras: d.extras, assurance: !!d.assurance, jours: d.jours, livraison: d.livraison, deplacement: dep ? { kmSup: dep.kmSup, cents: dep.fraisCents } : null, mode: d.mode }); }
   catch (e) { return json(400, { erreur: e.message }); }
 
   // --- Disponibilité (2 machines par jour par défaut) ---
@@ -79,12 +82,15 @@ exports.handler = async (event) => {
     if (calc.frais) lignesCommande.push({ name: en ? 'Administrative fee (3%)' : 'Frais administratifs (3 %)', quantity: '1', base_price_money: { amount: calc.frais, currency: 'CAD' } });
   }
 
+  const reference = crypto.randomUUID().replace(/-/g, '').slice(0, 32);
   const commande = {
+    reference_id: reference,                  // relie la commande Square aux détails complets (Netlify Blobs)
     line_items: lignesCommande,
     metadata: {                               // max. 10 entrées
       date_evenement: d.date,
       forfait: calc.forfaitNom + (calc.joursSup ? ` + ${calc.joursSup} jour${calc.joursSup > 1 ? 's' : ''} supplémentaire${calc.joursSup > 1 ? 's' : ''}` : '') +
-        (calc.options.includes('express') ? ' + livraison express' : '') + (calc.options.includes('ramassage') ? ' + ramassage le jour même' : ''),
+        (calc.options.includes('express') ? ' + livraison express' : '') + (calc.options.includes('ramassage') ? ' + ramassage le jour même' : '') +
+        (calc.assuranceCents ? ' + Protection Tranquillité' : ''),
       mode: d.mode,
       nom, courriel, telephone,
       adresse,
@@ -100,10 +106,41 @@ exports.handler = async (event) => {
     (dep ? ` — DISTANCE : ${dep.km} km` + (dep.kmSup ? ` (${dep.kmSup} km sup. facturés)` : ' (incluse)') : (depErreur ? ' — DISTANCE À VÉRIFIER' : '')) +
     (calc.options.includes('express') ? ' — LIVRAISON EXPRESS (24 h)' : '') +
     (calc.options.includes('ramassage') ? ' — RAMASSAGE LE JOUR MÊME' + (contactPlace ? ' (sur place : ' + contactPlace + ')' : '') : '') +
+    (calc.assuranceCents ? ' — PROTECTION TRANQUILLITÉ (10 % : ' + dollars(calc.assuranceCents) + ')' : '') +
     (d.djmc ? ' — DJ/MC demandé' : '') +
     (d.facture ? ' — SOLDE SUR FACTURE' + (d.entreprise ? ' : ' + texte(d.entreprise, 80) : ' (entreprise à préciser)') : '') +
     (d.extras.length ? ' — extras: ' + d.extras.join(', ') : '') +
     (en ? ' — CLIENT ANGLOPHONE (EN)' : '');
+
+  // --- Tous les détails de la réservation, pour l'avis à Pierre (lu par square-webhook.mjs) ---
+  const nomsExtras = (Array.isArray(d.extras) ? d.extras : []).map((k) => {
+    const e = EXTRAS[k]; if (!e) return null;
+    return e.nom + (e.inclus && e.inclus.includes(d.forfait) ? ' (inclus dans le forfait)' : '');
+  }).filter(Boolean);
+  const soldeCents = d.mode === 'acompte' ? Math.max(0, calc.total - ACOMPTE_CENTS) : 0;
+  const details = {
+    langue: en ? 'Anglais' : 'Français',
+    mode: d.mode === 'acompte' ? 'Dépôt en ligne (Square)' : 'Total payé en ligne (Square)',
+    jours_sup: calc.joursSup ? String(calc.joursSup) : '',
+    extras: nomsExtras.join(', '),
+    protection: calc.assuranceCents ? 'Oui (' + dollars(calc.assuranceCents) + ')' : 'Non',
+    livraison: [calc.options.includes('express') ? 'Livraison express (24 h)' : '', calc.options.includes('ramassage') ? 'Ramassage le jour même' : ''].filter(Boolean).join(', '),
+    distance: dep ? dep.km + ' km' + (dep.kmSup ? ' (' + dep.kmSup + ' km sup. facturés)' : ' (incluse)') : (depErreur ? 'À vérifier (calcul impossible)' : ''),
+    contact_sur_place: contactPlace,
+    djmc: d.djmc ? 'Oui' : '',
+    entreprise: texte(d.entreprise, 80),
+    facture_solde: d.facture ? 'Oui' : '',
+    facturation: texte(d.facturation, 200),
+    infos: String(d.infos == null ? '' : d.infos).trim().slice(0, 2000),
+    lignes: calc.lignes.map((l) => [l.nom, dollars(l.cents)])
+      .concat(calc.assuranceCents ? [['Protection Tranquillité (10 %)', dollars(calc.assuranceCents)]] : [])
+      .concat([['Taxes (TPS + TVQ)', dollars(calc.taxes)]])
+      .concat(calc.frais ? [['Frais administratifs (3 %)', dollars(calc.frais)]] : []),
+    total: dollars(calc.total),
+    solde: d.mode === 'acompte' ? dollars(soldeCents) + ' (ou ' + dollars(soldeCents + Math.round(soldeCents * 0.03)) + ' s\'il est payé par carte, 3 % inclus)' : '',
+  };
+  try { await getStore('reservations').setJSON(reference, details); }
+  catch (e) { console.error('Blobs (détails réservation):', e.message); }
 
   try {
     const clientId = await ficheClient({ nom, courriel, telephone, adresse, entreprise: texte(d.entreprise, 80) });

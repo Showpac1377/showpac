@@ -28,7 +28,7 @@ const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const dollars = (m) => (m ? (m.amount / 100).toLocaleString("fr-CA", { style: "currency", currency: m.currency || "CAD" }) : "");
 const jour = (iso) => { const d = new Date(`${iso}T12:00:00`); return isNaN(d) ? iso : d.toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); };
 
-function avisPierre(m, payment, order) {
+function avisPierre(m, payment, order, det = {}) {
   const acompte = m.mode === "acompte";
   const lignes = [
     ["Client", m.nom], ["Courriel", m.courriel], ["Téléphone", m.telephone],
@@ -36,16 +36,32 @@ function avisPierre(m, payment, order) {
     ["Type d’événement", m.type_evenement], ["Invités", m.invites],
     [acompte ? "Dépôt payé" : "Payé au complet", dollars(payment.total_money)],
     ["Total estimé", acompte ? m.total_estime : ""],
+    ["Solde à percevoir", det.solde],
+    ["Mode de paiement", det.mode],
+    ["Langue du client", det.langue],
+    ["Extras cochés", det.extras || (det.mode ? "Aucun" : "")],
+    ["Protection Tranquillité", det.protection],
+    ["Journées supplémentaires", det.jours_sup],
+    ["Options de livraison", det.livraison],
+    ["Distance", det.distance],
+    ["Contact sur place", det.contact_sur_place],
+    ["DJ/MC demandé", det.djmc],
+    ["Entreprise", det.entreprise],
+    ["Solde sur facture", det.facture_solde],
+    ["Adresse de facturation", det.facturation],
+    ["Informations supplémentaires du client", det.infos],
     ["Notes", payment.note],
   ].filter(([, v]) => v);
   const articles = (order?.line_items || []).map((l) => `${l.name} — ${dollars(l.base_price_money)}`);
+  const calcul = Array.isArray(det.lignes) ? det.lignes.map(([n, v]) => `${n} — ${v}`).concat(det.total ? [`TOTAL — ${det.total}`] : []) : [];
   const sujet = `Nouvelle réservation : ${m.forfait} — ${jour(m.date_evenement)} — ${m.nom}`;
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#171A20">
   <h2 style="margin:0 0 12px">Nouvelle réservation payée ${acompte ? "(dépôt)" : "(au complet)"}</h2>
-  <table cellpadding="6" style="border-collapse:collapse">${lignes.map(([k, v]) => `<tr><td style="color:#6B6F76">${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`).join("")}</table>
+  <table cellpadding="6" style="border-collapse:collapse">${lignes.map(([k, v]) => `<tr><td style="color:#6B6F76">${esc(k)}</td><td style="white-space:pre-line"><b>${esc(v)}</b></td></tr>`).join("")}</table>
+  ${calcul.length ? `<p style="margin:16px 0 4px;color:#6B6F76">Calcul complet de la réservation :</p><ul style="margin:0">${calcul.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
   ${articles.length ? `<p style="margin:16px 0 4px;color:#6B6F76">Détail de la commande Square :</p><ul style="margin:0">${articles.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
   <p style="margin-top:16px;color:#6B6F76">Répondez à ce courriel pour écrire directement au client.</p></div>`;
-  const texte = [ "Nouvelle réservation payée", "", ...lignes.map(([k, v]) => `${k} : ${v}`), "", ...articles ].join("\n");
+  const texte = [ "Nouvelle réservation payée", "", ...lignes.map(([k, v]) => `${k} : ${v}`), "", ...(calcul.length ? ["Calcul complet :", ...calcul, ""] : []), ...articles ].join("\n");
   return { sujet, html, texte };
 }
 
@@ -141,7 +157,12 @@ export default async (req) => {
   // Avis séparé pour Pierre : autre expéditeur et sujet clair, pour qu'il ne soit pas
   // classé comme « envoyé par moi-même » ni caché par la messagerie.
   try {
-    const avis = avisPierre(m, payment, order);
+    let det = {};
+    if (order?.reference_id) {
+      try { det = (await getStore("reservations").get(order.reference_id, { type: "json" })) || {}; }
+      catch (e) { console.error("Blobs (détails réservation) :", e.message); }
+    }
+    const avis = avisPierre(m, payment, order, det);
     const dest = (process.env.COURRIEL_COPIE || "info@showpac.com").split(",").map((x) => x.trim()).filter(Boolean);
     const r2 = await fetch("https://api.resend.com/emails", {
       method: "POST",
