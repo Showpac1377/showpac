@@ -80,6 +80,11 @@ export default async (req) => {
   // Square peut envoyer le même paiement plusieurs fois (reprises, remboursements…)
   const envoyes = getStore("confirmations-envoyees");
   if (await envoyes.get(payment.id)) return new Response("Déjà envoyé");
+  // Square envoie souvent plusieurs avis pour le même paiement, presque en même temps
+  // (payment.created, payment.updated…). On « réserve » le paiement tout de suite pour
+  // qu'un seul envoi parte; en cas d'erreur, on libère pour que Square puisse réessayer.
+  await envoyes.set(payment.id, "en cours " + new Date().toISOString());
+  const echec = async (texte) => { try { await envoyes.delete(payment.id); } catch {} return new Response(texte, { status: 500 }); };
 
   const r = await fetch(`${SQUARE_BASE}/v2/orders/${payment.order_id}`, {
     headers: {
@@ -89,7 +94,7 @@ export default async (req) => {
   });
   if (!r.ok) {
     console.error("Commande introuvable :", await r.text());
-    return new Response("Erreur Square", { status: 500 }); // Square réessaiera
+    return echec("Erreur Square"); // Square réessaiera
   }
   const { order } = await r.json();
   const m = order?.metadata;
@@ -122,7 +127,7 @@ export default async (req) => {
         text: ["Facture payée par carte", "", ...lignes.map(([k, v]) => `${k} : ${v}`)].join("\n") },
     ];
     const r1 = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(envois[0]) });
-    if (!r1.ok) { console.error("Erreur Resend (reçu facture) :", await r1.text()); return new Response("Erreur d'envoi", { status: 500 }); }
+    if (!r1.ok) { console.error("Erreur Resend (reçu facture) :", await r1.text()); return echec("Erreur d'envoi"); }
     try {
       const r2 = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(envois[1]) });
       if (!r2.ok) console.error("Erreur Resend (avis facture) :", await r2.text());
@@ -151,7 +156,7 @@ export default async (req) => {
 
   if (!envoi.ok) {
     console.error("Erreur Resend :", await envoi.text());
-    return new Response("Erreur d'envoi", { status: 500 }); // Square réessaiera
+    return echec("Erreur d'envoi"); // Square réessaiera
   }
 
   // Avis séparé pour Pierre : autre expéditeur et sujet clair, pour qu'il ne soit pas
