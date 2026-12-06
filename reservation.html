@@ -761,7 +761,8 @@
       forfait: c.key, extras: c.keys, jours: c.jrs, livraison: c.livKeys, cp: fmtCp(cpEl.value), contact_nom: form.contact_sur_place_nom.value, contact_tel: form.contact_sur_place_tel.value, assurance: !!assur.checked, mode: m, djmc: !!djmc.checked,
       date: form.date_evenement.value, nom: form.nom.value, courriel: form.courriel.value, telephone: form.telephone.value,
       facture: !!document.getElementById('factSolde').checked, entreprise: form.entreprise.value,
-      adresse: form.adresse_livraison.value, invites: form.nb_invites.value, type: form.type_evenement.value
+      adresse: form.adresse_livraison.value, invites: form.nb_invites.value, type: form.type_evenement.value,
+      infos: form.infos ? form.infos.value : '', facturation: form.adresse_facturation ? form.adresse_facturation.value : ''
     };
     fetch('/.netlify/functions/creer-paiement', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)})
       .then(function(res){ return res.json().then(function(j){ return {status:res.status, body:j}; }); })
