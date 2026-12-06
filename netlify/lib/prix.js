@@ -38,7 +38,7 @@ const FRAIS_CARTE_TAUX = 0.03;   // 3 % sur le total payé en ligne par carte (l
 
 const cents = (dollars) => Math.round(dollars * 100);
 
-function calculer({ forfait, extras = [], assurance = false, jours = 0, livraison = [], deplacement = null }) {
+function calculer({ forfait, extras = [], assurance = false, jours = 0, livraison = [], deplacement = null, mode = 'total' }) {
   const f = FORFAITS[forfait];
   if (!f) throw new Error('forfait_invalide');
 
@@ -73,7 +73,8 @@ function calculer({ forfait, extras = [], assurance = false, jours = 0, livraiso
   const assuranceCents = assurance ? Math.round(locationCents * TAUX_ASSURANCE) : 0;
   const taxes = Math.round(sousTotal * TAUX_TAXES);
   let total = sousTotal + assuranceCents + taxes;
-  const frais = Math.round(total * FRAIS_CARTE_TAUX);
+  // Frais de 3 % seulement si le client paie le total en ligne par carte (pas pour un dépôt)
+  const frais = mode === 'total' ? Math.round(total * FRAIS_CARTE_TAUX) : 0;
   total += frais;
 
   return { forfaitNom: f.nom, joursSup: nj, options, lignes, sousTotal, assuranceCents, taxes, frais, total, acompte: ACOMPTE_CENTS };
