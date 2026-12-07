@@ -172,7 +172,7 @@
   .collections .ce{font-size:1.44em;line-height:1;}
   .collections button{
     background:var(--bg-elevated);border:1px solid var(--border);color:var(--text-secondary);
-    font-family:var(--font-body);font-size:10.4px;font-weight:600;
+    font-family:var(--font-body);font-size:13px;font-weight:600;
     padding:6.4px 12.8px;border-radius:100px;cursor:pointer;white-space:nowrap;
     flex:0 0 150px;text-align:center;
   }
@@ -188,7 +188,7 @@
   .alpha-strip button.active{color:#FFFFFF;background:var(--emerald);border-color:var(--emerald);font-weight:600;}
   .alpha-strip button:disabled{color:var(--border-strong);background:none;cursor:default;}
 
-  .result-meta{padding:16px 2px 4px;font-size:13.5px;color:var(--text-muted);}
+  .result-meta{padding:16px 2px 4px;font-size:15.5px;color:var(--text-muted);}
   .result-meta mark{background:none;color:var(--gold-ui);font-weight:600;}
 
   .song-card{
@@ -199,11 +199,12 @@
     box-shadow:var(--shadow-soft);
     overflow:hidden;
   }
-  .song-row{display:flex;gap:14px;align-items:center;padding:13px 22px;border-bottom:1px solid var(--border);}
+  .song-row{display:flex;gap:14px;align-items:center;padding:15px 22px;border-bottom:1px solid var(--border);}
   .song-row:last-child{border-bottom:none;}
+  @media(max-width:480px){.song-artist{font-size:16px;}.song-title{font-size:15.5px;}.song-row{padding:14px 16px;}}
   .song-text{display:flex;flex:1;gap:16px;align-items:baseline;min-width:0;}
-  .song-artist{flex:1 1 45%;font-size:14.5px;color:var(--text);font-weight:500;}
-  .song-title{flex:1 1 55%;font-size:14px;color:var(--text-secondary);text-align:right;}
+  .song-artist{flex:1 1 45%;font-size:17.5px;color:var(--text);font-weight:600;}
+  .song-title{flex:1 1 55%;font-size:17px;color:var(--text);text-align:right;}
   .song-add{
     flex:none;width:30px;height:30px;border-radius:50%;
     border:1px solid var(--border-strong);background:var(--bg-elevated);
@@ -245,11 +246,11 @@
   .playlist-body{overflow-y:auto;padding:6px 22px;flex:1;}
   .playlist-item{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--border);}
   .playlist-item .pi-info{flex:1;min-width:0;}
-  .song-code{flex:none;font:500 12px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--text-muted);letter-spacing:.02em;font-variant-numeric:tabular-nums;}
+  .song-code{flex:none;font:700 18px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--text);letter-spacing:.02em;font-variant-numeric:tabular-nums;}
   .song-code em{color:var(--gold-ui);font-weight:600;font-style:normal;}
-  .pi-code{flex:none;min-width:52px;font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--gold-ui);font-variant-numeric:tabular-nums;}
-  .playlist-item .pi-artist{font-size:14px;font-weight:600;color:var(--text);}
-  .playlist-item .pi-title{font-size:13px;color:var(--text-secondary);}
+  .pi-code{flex:none;min-width:60px;font:700 18px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--gold-ui);font-variant-numeric:tabular-nums;}
+  .playlist-item .pi-artist{font-size:16px;font-weight:600;color:var(--text);}
+  .playlist-item .pi-title{font-size:15px;color:var(--text-secondary);}
   .playlist-item .pi-remove{flex:none;background:none;border:none;color:var(--text-muted);font-size:20px;cursor:pointer;line-height:1;padding:4px 6px;}
   .playlist-item .pi-remove:hover{color:var(--burgundy);}
   .playlist-empty{padding:40px 0;text-align:center;color:var(--text-muted);font-size:14px;}
@@ -448,7 +449,7 @@
       <div class="planning-banner">
         <strong>Vous planifiez une soirée karaoké avec animateur?</strong>
         <p>Ajoutez dès maintenant jusqu’à 50 chansons à l’avance pour gagner du temps et profiter pleinement du moment présent avec vos invités. Un clic suffit pour nous transmettre votre liste par courriel.</p>
-        <p class="planning-how">Pour ajouter une chanson, appuyez sur <span class="demo-add"><span>+</span><span class="sa-txt">Ajouter</span></span> à droite de son titre. Ouvrez ensuite <b>Ma liste</b>, en bas à droite de l’écran, pour l’envoyer à Pierre. Le petit numéro à droite de chaque titre est son <b>code</b>&nbsp;: le soir venu, il suffit de l’entrer sur la tablette.</p>
+        <p class="planning-how">Pour ajouter une chanson, appuyez sur <span class="demo-add"><span>+</span><span class="sa-txt">Ajouter</span></span> à droite de son titre. Ouvrez ensuite <b>Ma liste</b>, en bas à droite de l’écran, pour l’envoyer à Pierre. Le numéro en gras à droite de chaque titre est son <b>code</b>&nbsp;: le soir venu, il suffit de l’entrer sur la tablette.</p>
       </div>
     </div>
   </section>
