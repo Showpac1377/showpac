@@ -159,14 +159,33 @@ export default async (req) => {
     return echec("Erreur d'envoi"); // Square réessaiera
   }
 
+  let det = {};
+  if (order?.reference_id) {
+    try { det = (await getStore("reservations").get(order.reference_id, { type: "json" })) || {}; }
+    catch (e) { console.error("Blobs (détails réservation) :", e.message); }
+  }
+
+  // Courriel de remerciement du lendemain : on note l'événement pour remerciements.mjs.
+  // Date retenue = dernière journée de location (date + journées supplémentaires).
+  try {
+    const fin = new Date(`${m.date_evenement}T12:00:00Z`);
+    fin.setUTCDate(fin.getUTCDate() + (parseInt(det.jours_sup, 10) || 0));
+    const dateFin = fin.toISOString().slice(0, 10);
+    await getStore("remerciements").setJSON(`${dateFin}_${payment.id}`, {
+      nom: m.nom,
+      courriel: m.courriel,
+      langue: (det.langue === "Anglais" || /CLIENT ANGLOPHONE/.test(payment.note || "")) ? "en" : "fr",
+      date_fin: dateFin,
+      forfait: m.forfait,
+      payment_id: payment.id,
+    });
+  } catch (e) {
+    console.error("Blobs (remerciement) :", e.message);
+  }
+
   // Avis séparé pour Pierre : autre expéditeur et sujet clair, pour qu'il ne soit pas
   // classé comme « envoyé par moi-même » ni caché par la messagerie.
   try {
-    let det = {};
-    if (order?.reference_id) {
-      try { det = (await getStore("reservations").get(order.reference_id, { type: "json" })) || {}; }
-      catch (e) { console.error("Blobs (détails réservation) :", e.message); }
-    }
     const avis = avisPierre(m, payment, order, det);
     const dest = (process.env.COURRIEL_COPIE || "info@showpac.com").split(",").map((x) => x.trim()).filter(Boolean);
     const r2 = await fetch("https://api.resend.com/emails", {
