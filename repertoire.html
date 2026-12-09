@@ -256,6 +256,15 @@
   .playlist-empty{padding:40px 0;text-align:center;color:var(--text-muted);font-size:14px;}
   .playlist-foot{padding:16px 22px 22px;border-top:1px solid var(--border);display:flex;gap:10px;flex-wrap:wrap;}
   .playlist-foot .btn{flex:1;justify-content:center;white-space:nowrap;}
+  .pi-singer{display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:7px 10px;border:1px solid var(--border-strong);border-radius:10px;background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:16px;}
+  .pi-singer:focus{outline:2px solid var(--emerald);outline-offset:1px;}
+  .pi-singer.invalid{border-color:var(--burgundy);}
+  .playlist-name{padding:14px 22px 0;border-top:1px solid var(--border);}
+  .playlist-name label{display:block;font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:6px;}
+  .playlist-name input{width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid var(--border-strong);border-radius:12px;background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:16px;}
+  .playlist-name input:focus{outline:2px solid var(--emerald);outline-offset:1px;}
+  .playlist-name input.invalid{border-color:var(--burgundy);}
+  .playlist-name + .playlist-foot{border-top:none;}
   .playlist-clear{background:none;border:none;color:var(--text-muted);font-size:13px;text-decoration:underline;cursor:pointer;padding:4px;}
   .playlist-toast{
     position:fixed;left:50%;bottom:84px;transform:translateX(-50%);
@@ -396,6 +405,8 @@
   [data-theme="dark"] .playlist-fab,[data-theme="dark"] .playlist-toast{background:#1D6B58;}
 </style>
 <link rel="canonical" href="https://showpac.com/repertoire.html">
+<link rel="alternate" hreflang="fr-CA" href="https://showpac.com/repertoire.html">
+<link rel="alternate" hreflang="en-CA" href="https://showpac.com/repertoire-en.html">
 <meta name="theme-color" content="#F7F5F1">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:type" content="website">
@@ -429,7 +440,7 @@
       </ul>
     </nav>
     <div class="nav-cta">
-      <a class="lang-switch" href="/en.html" hreflang="en" lang="en" aria-label="English version">EN</a>
+      <a class="lang-switch" href="/repertoire-en.html" hreflang="en" lang="en" aria-label="English version">EN</a>
       <a class="nav-phone" href="tel:+14506995914">(450) 699-5914</a>
       <a class="btn btn-primary" href="reservation.html">Réserver mon karaoké</a>
       <a class="btn btn-secondary hdr-anim" href="soumission-animation.html">Faire animer ma soirée</a>
@@ -518,6 +529,10 @@
       <button class="playlist-close" id="playlistCloseBtn" type="button" aria-label="Fermer">×</button>
     </div>
     <div class="playlist-body" id="playlistBody"></div>
+    <div class="playlist-name">
+      <label for="playlistName">Votre nom — s’applique à toutes les chansons sans nom. Plusieurs chanteurs? Inscrivez un nom sous chaque chanson.</label>
+      <input type="text" id="playlistName" maxlength="40" autocomplete="given-name" placeholder="Ex. : Julie T.">
+    </div>
     <div class="playlist-foot">
       <button class="playlist-clear" id="playlistClearBtn" type="button">Vider la liste</button>
       <a class="btn btn-secondary" id="playlistCopyBtn" href="#" style="cursor:pointer;">Copier</a>
@@ -551,6 +566,25 @@
   var playlistCopyBtn = document.getElementById('playlistCopyBtn');
   var playlistEmailBtn = document.getElementById('playlistEmailBtn');
   var playlistToast = document.getElementById('playlistToast');
+  var playlistName = document.getElementById('playlistName');
+  var NAME_KEY = 'showpac_playlist_name';
+  try { playlistName.value = localStorage.getItem(NAME_KEY) || ''; } catch(e){}
+  playlistName.addEventListener('input', function(){
+    playlistName.classList.remove('invalid');
+    try { localStorage.setItem(NAME_KEY, playlistName.value.trim()); } catch(e){}
+    Array.prototype.forEach.call(document.querySelectorAll('.pi-singer.invalid'), function(i){ i.classList.remove('invalid'); });
+    if (typeof refreshSingerPlaceholders === 'function') refreshSingerPlaceholders();
+  });
+  function senderName(){ return playlistName.value.trim().replace(/\s+/g,' '); }
+  var SINGERS_KEY = 'showpac_playlist_singers';
+  var singers = {};
+  try { singers = JSON.parse(localStorage.getItem(SINGERS_KEY) || '{}') || {}; } catch(e){ singers = {}; }
+  function saveSingers(){ try { localStorage.setItem(SINGERS_KEY, JSON.stringify(singers)); } catch(e){} }
+  function singerFor(id){ return ((singers[id] || '').trim().replace(/\s+/g,' ')) || senderName(); }
+  function refreshSingerPlaceholders(){
+    var ph = senderName() || 'Qui chante?';
+    Array.prototype.forEach.call(playlistBody.querySelectorAll('.pi-singer'), function(inp){ inp.placeholder = ph; });
+  }
 
   function savePlaylist(){
     try { localStorage.setItem(PLAYLIST_KEY, JSON.stringify(playlist)); } catch(e){}
@@ -600,7 +634,8 @@
       var item = normalized[id];
       return '<div class="playlist-item">' +
         (item.code ? '<span class="pi-code">' + escapeHtml(item.code) + '</span>' : '') +
-        '<div class="pi-info"><div class="pi-artist">' + escapeHtml(item.artist) + '</div><div class="pi-title">' + escapeHtml(item.title) + '</div></div>' +
+        '<div class="pi-info"><div class="pi-artist">' + escapeHtml(item.artist) + '</div><div class="pi-title">' + escapeHtml(item.title) + '</div>' +
+        '<input type="text" class="pi-singer" data-id="' + id + '" maxlength="40" aria-label="Qui chante cette chanson?" placeholder="' + escapeHtml(senderName() || 'Qui chante?') + '" value="' + escapeHtml(singers[id] || '') + '"></div>' +
         '<button type="button" class="pi-remove" data-id="' + id + '" aria-label="Retirer">×</button>' +
         '</div>';
     }).join('');
@@ -609,7 +644,8 @@
   function buildListText(){
     return playlist.map(function(id){
       var item = normalized[id];
-      return (item.code ? item.code + ' — ' : '') + item.artist + ' — ' + item.title;
+      var who = singerFor(id);
+      return (item.code ? item.code + ' — ' : '') + item.artist + ' — ' + item.title + (who ? '  →  ' + who : '');
     }).join('\n');
   }
 
@@ -623,6 +659,15 @@
   playlistCloseBtn.addEventListener('click', closePlaylist);
   playlistOverlay.addEventListener('click', function(e){ if (e.target === playlistOverlay) closePlaylist(); });
 
+  playlistBody.addEventListener('input', function(e){
+    var inp = e.target.closest('.pi-singer');
+    if (!inp) return;
+    inp.classList.remove('invalid');
+    var v = inp.value.trim();
+    if (v) singers[inp.getAttribute('data-id')] = inp.value; else delete singers[inp.getAttribute('data-id')];
+    saveSingers();
+  });
+
   playlistBody.addEventListener('click', function(e){
     var btn = e.target.closest('.pi-remove');
     if (btn) toggleSong(btn.getAttribute('data-id'));
@@ -632,6 +677,7 @@
     if (playlist.length === 0) return;
     playlist = [];
     savePlaylist();
+    singers = {}; saveSingers();
     updateFab();
     renderList();
     renderPlaylistPanel();
@@ -654,8 +700,23 @@
       showToast('Ajoutez au moins une chanson');
       return;
     }
-    var subject = 'Ma liste de chansons — ShowPAC (' + playlist.length + ')';
-    var body = 'Voici les chansons que j’aimerais pour ma soirée\u00a0:\n\n' + buildListText() + '\n\n';
+    var missing = playlist.filter(function(id){ return !singerFor(id); }).map(String);
+    if (missing.length){
+      e.preventDefault();
+      playlistName.classList.add('invalid');
+      Array.prototype.forEach.call(playlistBody.querySelectorAll('.pi-singer'), function(inp){
+        if (missing.indexOf(inp.getAttribute('data-id')) !== -1) inp.classList.add('invalid');
+      });
+      var first = playlistBody.querySelector('.pi-singer.invalid') || playlistName;
+      first.focus();
+      showToast('Inscrivez qui chante chaque chanson (ou votre nom en bas)');
+      return;
+    }
+    var names = [];
+    playlist.forEach(function(id){ var n = singerFor(id); if (names.indexOf(n) === -1) names.push(n); });
+    var who = names.length <= 3 ? names.join(', ') : names.slice(0,3).join(', ') + ' +' + (names.length - 3);
+    var subject = '🎤 ' + who + ' — ' + playlist.length + (playlist.length > 1 ? ' chansons' : ' chanson') + ' (ShowPAC)';
+    var body = 'Liste envoyée par\u00a0: ' + (senderName() || names[0]) + '\n\n' + buildListText() + '\n\n';
     playlistEmailBtn.setAttribute('href', 'mailto:info@showpac.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body));
   });
 
